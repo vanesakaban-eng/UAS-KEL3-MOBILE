@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uku_app/data/category_icons.dart';
+import 'package:uku_app/data/category_lucide_icons.dart';
 import 'package:uku_app/data/mobile_api.dart';
 
 class Expense {
@@ -75,6 +76,17 @@ class Saving {
   double get progress => target <= 0 ? 0 : (current / target).clamp(0, 1);
 }
 
+/// Kesalahan yang bisa ditampilkan langsung ke pengguna saat mengelola
+/// kategori (misalnya nama kosong atau duplikat).
+class CategoryException implements Exception {
+  const CategoryException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
 class UkuStore extends ChangeNotifier {
   UkuStore() : _persistChanges = false, _api = null;
 
@@ -92,6 +104,11 @@ class UkuStore extends ChangeNotifier {
   double budget = 1500000;
   DateTime budgetMonth = DateTime.now();
   double income = 1000000;
+
+  /// Kategori pengeluaran aktif. Diisi dari web admin saat login
+  /// (`GET /api/categories/web`), dengan kategori bawaan sebagai cadangan.
+  List<CategoryOption> _expenseCategories = defaultExpenseCategories;
+  List<CategoryOption> get expenseCategories => _expenseCategories;
 
   final List<FinancialActivity> _otherActivities = [
     FinancialActivity(
@@ -178,6 +195,14 @@ class UkuStore extends ChangeNotifier {
     final transactions = results[1] as List<Map<String, dynamic>>;
     final remoteSavings = results[2] as List<Map<String, dynamic>>;
 
+    // Kategori dari web. Kalau gagal, form tetap memakai kategori bawaan.
+    var remoteCategories = const <Map<String, dynamic>>[];
+    try {
+      remoteCategories = await api.categories();
+    } on Exception {
+      remoteCategories = const <Map<String, dynamic>>[];
+    }
+
     store.expenses.clear();
     store._otherActivities.clear();
     store.savings.clear();
@@ -222,7 +247,70 @@ class UkuStore extends ChangeNotifier {
         category: item['category'] as String? ?? 'Lainnya',
       ));
     }
+
+    final parsedCategories = _parseCategoryOptions(remoteCategories);
+    if (parsedCategories.isNotEmpty) {
+      store._expenseCategories = parsedCategories;
+    }
     return store;
+  }
+
+  static List<CategoryOption> _parseCategoryOptions(
+    Iterable<Map<String, dynamic>> rows,
+  ) {
+    final parsed = <CategoryOption>[];
+    for (final item in rows) {
+      final name = item['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      parsed.add(CategoryOption(
+        name: name,
+        iconKey: item['icon']?.toString(),
+      ));
+    }
+    return parsed;
+  }
+
+  /// Menyegarkan kategori dari web. Dipanggil saat layar pengeluaran dibuka
+  /// supaya kategori baru yang ditambahkan admin web langsung terlihat.
+  Future<void> refreshExpenseCategories() async {
+    final api = _api;
+    if (api == null) return;
+    try {
+      final parsed = _parseCategoryOptions(await api.categories());
+      if (parsed.isNotEmpty) {
+        _expenseCategories = parsed;
+        notifyListeners();
+      }
+    } on Exception {
+      // Gagal mengambil data: pertahankan daftar yang sudah ada.
+    }
+  }
+
+  /// Menambah kategori baru. Pada mode API, data dikirim ke tabel kategori
+  /// yang sama dengan web sehingga langsung muncul di halaman admin web.
+  Future<CategoryOption> addExpenseCategory({
+    required String name,
+    required String iconKey,
+  }) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      throw const CategoryException('Nama kategori wajib diisi.');
+    }
+    if (_expenseCategories.any(
+      (option) => option.name.toLowerCase() == trimmed.toLowerCase(),
+    )) {
+      throw CategoryException('Kategori "$trimmed" sudah ada.');
+    }
+
+    final api = _api;
+    if (api != null) {
+      await api.createCategory(name: trimmed, icon: iconKey);
+    }
+
+    final option = CategoryOption(name: trimmed, iconKey: iconKey);
+    _expenseCategories = [..._expenseCategories, option];
+    notifyListeners();
+    return option;
   }
 
   Future<void> persistFinancialData() async {

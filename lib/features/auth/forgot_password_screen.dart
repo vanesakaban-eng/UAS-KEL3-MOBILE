@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:uku_app/data/mobile_api.dart';
+import 'package:uku_app/data/notification_service.dart';
 import 'package:uku_app/widgets/app_back_button.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -20,6 +23,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _confirmController = TextEditingController();
   bool _codeSent = false;
   bool _isLoading = false;
+  String? _sentEmail;
+  Timer? _resendTimer;
+  int _resendSeconds = 0;
 
   @override
   void initState() {
@@ -29,6 +35,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _emailController.dispose();
     _codeController.dispose();
     _passwordController.dispose();
@@ -36,24 +43,72 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _sendCode() async {
+  Future<void> _sendCode({bool resend = false}) async {
     if (_isLoading) return;
+    if (resend && _resendSeconds > 0) return;
     final email = _emailController.text.trim();
-    if (!email.contains('@')) {
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
       _showMessage('Masukkan alamat email yang valid.');
       return;
     }
     setState(() => _isLoading = true);
     try {
-      final message = await MobileApi.shared.requestPasswordReset(email);
+      final delivery = await MobileApi.shared.requestPasswordReset(email);
       if (!mounted) return;
-      setState(() => _codeSent = true);
-      _showMessage(message);
+      final demoCode = delivery.demoCode;
+      if (demoCode != null && demoCode.isNotEmpty) {
+        _codeController.text = demoCode;
+      }
+      setState(() {
+        _codeSent = true;
+        _sentEmail = email;
+        _resendSeconds = 60;
+      });
+      _startResendCountdown();
+      NotificationService.instance.showNotification(
+        id: NotificationService.instance.nextId(),
+        title: '📧 Cek Email Kamu',
+        body: (demoCode != null && demoCode.isNotEmpty)
+            ? 'Kode reset password UKu Anda: $demoCode'
+            : 'Kode reset password dikirim ke $email. Buka Gmail untuk melihat kodenya.',
+        payload: 'password_reset',
+      );
+      _showMessage((demoCode != null && demoCode.isNotEmpty)
+          ? 'Kode demo terisi otomatis. Buat kata sandi baru kamu.'
+          : 'Kode sudah dikirim ke email kamu. Cek inbox atau folder spam.');
     } catch (error) {
       _showMessage(error.toString());
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _startResendCountdown() {
+    _resendTimer?.cancel();
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendSeconds = 0);
+      } else {
+        setState(() => _resendSeconds -= 1);
+      }
+    });
+  }
+
+  void _changeEmail() {
+    _resendTimer?.cancel();
+    setState(() {
+      _codeSent = false;
+      _sentEmail = null;
+      _resendSeconds = 0;
+      _codeController.clear();
+      _passwordController.clear();
+      _confirmController.clear();
+    });
   }
 
   Future<void> _resetPassword() async {
@@ -69,13 +124,19 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
     setState(() => _isLoading = true);
     try {
-      final email = _emailController.text.trim();
+      final email = _sentEmail ?? _emailController.text.trim();
       final message = await MobileApi.shared.resetPassword(
         email: email,
         code: _codeController.text.trim(),
         newPassword: _passwordController.text,
       );
       if (!mounted) return;
+      NotificationService.instance.showNotification(
+        id: NotificationService.instance.nextId(),
+        title: '🔐 Password Berhasil Diubah',
+        body: 'Password akun $email sudah diperbarui. Silakan login kembali.',
+        payload: 'password_changed',
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -237,11 +298,23 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     keyboardType: TextInputType.emailAddress,
                     enabled: !_codeSent,
                   ),
+                  if (_codeSent)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        'Kode 6 digit sudah dikirim ke ${_sentEmail ?? _emailController.text}. Buka Gmail (atau folder spam), lalu masukkan kodenya di bawah.',
+                        style: const TextStyle(
+                          fontSize: 10,
+                          height: 1.4,
+                          color: Colors.black54,
+                        ),
+                      ),
+                    ),
                   if (!_codeSent) ...[
                     const SizedBox(height: 2),
                     _buildActionButton(
-                      label: _isLoading ? 'Mengirim...' : 'Kirim Kode Reset',
-                      onPressed: _isLoading ? null : _sendCode,
+                      label: _isLoading ? 'Mengirim...' : 'Kirim Kode ke Email',
+                      onPressed: _isLoading ? null : () => _sendCode(),
                       backgroundColor: _orange,
                     ),
                     const SizedBox(height: 10),
@@ -290,13 +363,26 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     Center(
                       child: TextButton(
-                        onPressed: _isLoading ? null : _sendCode,
+                        onPressed: (_isLoading || _resendSeconds > 0)
+                            ? null
+                            : () => _sendCode(resend: true),
                         style: TextButton.styleFrom(
                           foregroundColor: _orange,
+                          disabledForegroundColor: Colors.black38,
                           textStyle: const TextStyle(fontSize: 12),
                         ),
-                        child: const Text('Kirim ulang kode'),
+                        child: Text(_resendSeconds > 0
+                            ? 'Kirim ulang dalam ${_resendSeconds}s'
+                            : 'Kirim ulang kode'),
                       ),
+                    ),
+                    TextButton(
+                      onPressed: _isLoading ? null : _changeEmail,
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.black54,
+                        textStyle: const TextStyle(fontSize: 12),
+                      ),
+                      child: const Text('Gunakan email lain'),
                     ),
                   ],
                 ],

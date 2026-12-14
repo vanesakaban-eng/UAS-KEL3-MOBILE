@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:uku_app/data/notification_service.dart';
 import 'package:uku_app/data/uku_store.dart';
 import 'package:uku_app/features/savings/saving_categories.dart';
 
@@ -23,6 +24,12 @@ class SavingCard extends StatelessWidget {
 
     try {
       await store.addSavingDeposit(saving, amount);
+      await NotificationService.instance.showSavingDepositNotification(
+        name: saving.name,
+        amount: amount,
+        current: saving.current,
+        target: saving.target,
+      );
     } on Exception {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(

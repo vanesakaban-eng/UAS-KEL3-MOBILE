@@ -16,9 +16,35 @@ Basis project yang dipakai adalah `UAS-KEL3-MOBILE`. Asset gambar dan ikon dari 
 - File yang sudah ada dengan nama/path yang sama di project UAS tidak digandakan; file baru hanya ditambahkan bila belum ada.
 
 ## Menjalankan
-```bash
-flutter pub get
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000/api
-```
 
-Jalankan backend mobile dari folder `backend/mobile` dengan `npm install` lalu `npm run dev`. URL `10.0.2.2` dipakai untuk Android Emulator. Untuk perangkat fisik, ganti `API_BASE_URL` dengan alamat IP LAN komputer yang menjalankan backend; untuk Windows desktop gunakan `http://localhost:5000/api`.
+1. Jalankan backend dari folder `backend` (bukan `backend/mobile`):
+
+   ```bash
+   cd backend
+   npm install
+   npm run dev
+   ```
+
+   Backend berjalan di port `5001` (`http://localhost:5001`).
+
+2. Pastikan HP Android terhubung via USB dengan **USB debugging** aktif, lalu cek dengan:
+
+   ```bash
+   adb devices
+   ```
+
+   HP harus muncul dengan status `device` (bukan `unauthorized`/`offline`). Jika baru pertama kali, setujui prompt **Allow USB debugging** di layar HP.
+
+3. Jalankan Flutter dari folder `FE`:
+
+   ```bash
+   cd FE
+   flutter pub get
+   flutter run --dart-define=API_BASE_URL=http://IP_KOMPUTER:5001/api
+   ```
+
+   - Android Emulator: `http://10.0.2.2:5001/api`
+   - HP fisik: ganti `IP_KOMPUTER` dengan IP LAN komputer (misal `http://192.168.1.10:5001/api`). HP dan komputer harus berada di jaringan Wi-Fi yang sama, dan firewall Windows harus mengizinkan port `5001`.
+   - Windows desktop: `http://localhost:5001/api`
+
+Tanpa `--dart-define`, aplikasi memakai `10.0.2.2` di Android, yang hanya benar untuk emulator—bukan HP fisik.

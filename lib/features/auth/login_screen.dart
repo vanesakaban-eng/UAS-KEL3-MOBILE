@@ -4,7 +4,6 @@ import 'package:uku_app/data/mobile_api.dart';
 import 'package:uku_app/data/uku_store.dart';
 import 'package:uku_app/features/auth/forgot_password_screen.dart';
 import 'package:uku_app/features/auth/register_screen.dart';
-import 'package:uku_app/features/auth/verify_email_screen.dart';
 import 'package:uku_app/navigation/main_navigation.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -19,7 +18,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _showPassword = false;
-  String? _verificationEmail;
 
   @override
   void dispose() {
@@ -50,9 +48,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      if (error is MobileApiException && error.code == 'EMAIL_NOT_VERIFIED') {
-        setState(() => _verificationEmail = _emailController.text.trim());
-      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(error.toString())),
       );
@@ -62,39 +57,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _openRegister() async {
-    final email = await Navigator.push<String>(
+    final outcome = await Navigator.push<RegisterOutcome>(
       context,
       MaterialPageRoute(builder: (_) => const Register()),
     );
-    if (email == null || !mounted) return;
-    setState(() => _verificationEmail = email);
-    _emailController.text = email;
+    if (outcome == null || !mounted) return;
+    _emailController.text = outcome.email;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Periksa email, lalu verifikasi akun sebelum login.'),
-      ),
-    );
-  }
-
-  Future<void> _openVerification() async {
-    final email = _verificationEmail ?? _emailController.text.trim();
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Masukkan email yang akan diverifikasi.')),
-      );
-      return;
-    }
-    final verifiedEmail = await Navigator.push<String>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => VerifyEmailScreen(initialEmail: email),
-      ),
-    );
-    if (verifiedEmail == null || !mounted) return;
-    setState(() => _verificationEmail = null);
-    _emailController.text = verifiedEmail;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Email terverifikasi. Silakan login.')),
+      const SnackBar(content: Text('Akun berhasil dibuat. Silakan login.')),
     );
   }
 
@@ -159,12 +129,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 text: 'Login',
                 onPressed: _isLoading ? null : _login,
               ),
-              if (_verificationEmail != null)
-                TextButton.icon(
-                  onPressed: _openVerification,
-                  icon: const Icon(Icons.mark_email_unread_outlined),
-                  label: const Text('Verifikasi email'),
-                ),
               const SizedBox(height: 18),
               GestureDetector(
                 key: const ValueKey('open-register'),

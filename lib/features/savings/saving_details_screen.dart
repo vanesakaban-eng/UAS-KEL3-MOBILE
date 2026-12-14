@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:uku_app/data/notification_service.dart';
 import 'package:uku_app/data/uku_store.dart';
 import 'package:uku_app/features/savings/saving_categories.dart';
 import 'package:uku_app/widgets/app_back_button.dart';
@@ -46,6 +47,10 @@ class _SavingDetailsScreenState extends State<SavingDetailsScreen> {
         target: _parseAmount(_targetController.text),
         note: _noteController.text.trim(),
         category: widget.category.name,
+      );
+      await NotificationService.instance.showSavingCreatedNotification(
+        name: _nameController.text.trim(),
+        target: _parseAmount(_targetController.text),
       );
     } on Exception {
       if (!mounted) return;

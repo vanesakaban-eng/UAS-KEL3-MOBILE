@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:uku_app/data/notification_service.dart';
 import 'package:uku_app/features/auth/splash_screen.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Inisialisasi service notifikasi push perangkat lokal
+  await NotificationService.instance.init();
   runApp(const UKuApp());
 }
 

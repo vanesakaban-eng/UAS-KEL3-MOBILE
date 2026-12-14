@@ -12,23 +12,36 @@ class ActivityFilter {
   bool get hasFilters => type != null || category != null;
 }
 
-List<String> activityFilterCategories(ActivityType? type) => switch (type) {
-      ActivityType.expense => categoryIcons.keys.toList()..sort(),
-      ActivityType.saving =>
-        SavingCategory.all.map((category) => category.name).toList(),
-      null => {
-          ...categoryIcons.keys,
-          ...SavingCategory.all.map((category) => category.name),
-        }.toList()
-          ..sort(),
-      ActivityType.income => <String>[],
-    };
+List<String> activityFilterCategories(
+  ActivityType? type, {
+  Iterable<String> expenseCategories = const [],
+}) {
+  final expenseNames = expenseCategories.isEmpty
+      ? categoryIcons.keys.toList()
+      : expenseCategories.toList();
+
+  return switch (type) {
+    ActivityType.expense => expenseNames..sort(),
+    ActivityType.saving =>
+      SavingCategory.all.map((category) => category.name).toList(),
+    null => {
+        ...expenseNames,
+        ...SavingCategory.all.map((category) => category.name),
+      }.toList()
+        ..sort(),
+    ActivityType.income => <String>[],
+  };
+}
 
 List<FinancialActivity> filterActivities(
   Iterable<FinancialActivity> activities,
-  ActivityFilter filter,
-) {
-  final categories = activityFilterCategories(filter.type);
+  ActivityFilter filter, {
+  Iterable<String> expenseCategories = const [],
+}) {
+  final categories = activityFilterCategories(
+    filter.type,
+    expenseCategories: expenseCategories,
+  );
   final selectedCategory =
       categories.contains(filter.category) ? filter.category : null;
 
@@ -42,6 +55,7 @@ List<FinancialActivity> filterActivities(
 Future<ActivityFilter?> showActivityFilterSheet(
   BuildContext context, {
   required ActivityFilter initialFilter,
+  Iterable<String> expenseCategories = const [],
 }) async {
   var draftType = initialFilter.type;
   var draftCategory = initialFilter.category;
@@ -52,7 +66,8 @@ Future<ActivityFilter?> showActivityFilterSheet(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
-        final categories = activityFilterCategories(null);
+        final categories =
+            activityFilterCategories(null, expenseCategories: expenseCategories);
         final selectedCategory =
             categories.contains(draftCategory) ? draftCategory : null;
         final sheetHeight = MediaQuery.sizeOf(context).height * 0.78;

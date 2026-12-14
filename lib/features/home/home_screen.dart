@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:uku_app/data/uku_store.dart';
-import 'package:uku_app/features/expense/monthly_expense_screen.dart';
 import 'package:uku_app/features/expense/recap_screen.dart';
-import 'package:uku_app/features/savings/saving_card.dart';
+import 'package:uku_app/features/home/ai_insight_card.dart';
 import 'package:uku_app/features/savings/saving_detail_screen.dart';
 import 'package:uku_app/features/savings/saving_screen.dart';
 
@@ -148,54 +146,45 @@ class HomeScreenContent extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 16),
-                      AbsorbPointer(
-                        absorbing: true,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Sisa Budget',
-                              style: TextStyle(
-                                  color: Colors.white70, fontSize: 13),
-                            ),
-                            const SizedBox(height: 4),
-                            InkWell(
-                              onTap: null,
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 10,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Colors.black12,
-                                      blurRadius: 8,
-                                      offset: Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      rupiah(store.remainingBudget),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 20,
-                                        color: store.isOverBudget
-                                            ? const Color(0xFFE53935)
-                                            : const Color(0xFF212121),
-                                      ),
-                                    ),
-                                  ],
+                      const Text(
+                        'Sisa Budget Bulan Ini',
+                        style: TextStyle(color: Colors.white70, fontSize: 13),
+                      ),
+                      const SizedBox(height: 4),
+                      InkWell(
+                        onTap: null,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black12,
+                                blurRadius: 8,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                rupiah(store.remainingBudget),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 20,
+                                  color: store.isOverBudget
+                                      ? const Color(0xFFE53935)
+                                      : const Color(0xFF212121),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -256,75 +245,6 @@ class HomeScreenContent extends StatelessWidget {
 
                       // ----- AI SMART INSIGHT CARD -----
                       _buildAiInsightCard(context, spentPercentage),
-
-                      const SizedBox(height: 18),
-
-                      _buildSectionCard(
-                        title: 'Ringkasan Keuangan',
-                        icon: Icons.auto_awesome,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Grafik Keuangan',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _monthLabel(DateTime.now()),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Colors.black54,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            SizedBox(
-                              height: 160,
-                              child: _buildFinancialChart(store),
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                const Expanded(
-                                  child: Text(
-                                    'Kondisi keuangan saat ini',
-                                    style: TextStyle(fontSize: 11),
-                                  ),
-                                ),
-                                Icon(
-                                  store.isOverBudget
-                                      ? Icons.error
-                                      : Icons.check_circle,
-                                  color: store.isOverBudget
-                                      ? Colors.red
-                                      : Colors.green,
-                                  size: 18,
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                onPressed: onExpenseDetails ??
-                                    () => Navigator.push<void>(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) =>
-                                                MonthlyExpenseScreen(
-                                              store: store,
-                                            ),
-                                          ),
-                                        ),
-                                child: const Text('Lihat Detail Pengeluaran'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
 
                       const SizedBox(height: 18),
 
@@ -392,12 +312,7 @@ class HomeScreenContent extends StatelessWidget {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            latest.type ==
-                                                        ActivityType.saving &&
-                                                    latest
-                                                        .description.isNotEmpty
-                                                ? latest.description
-                                                : latest.title,
+                                            latest.title,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: const TextStyle(
@@ -474,9 +389,90 @@ class HomeScreenContent extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            : SavingCard(
-                                store: store,
-                                saving: featuredSaving,
+                            : Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF9FAFB),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            featuredSaving.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 14,
+                                            ),
+                                          ),
+                                        ),
+                                        Text(
+                                          '${(featuredSaving.progress * 100).toInt()}%',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFFFAAE36),
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: LinearProgressIndicator(
+                                        value: featuredSaving.progress,
+                                        minHeight: 8,
+                                        backgroundColor: Colors.black12,
+                                        valueColor:
+                                            const AlwaysStoppedAnimation<Color>(
+                                          Color(0xFFFAAE36),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            'Terkumpul: ${rupiah(featuredSaving.current)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.black87,
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            'Target: ${rupiah(featuredSaving.target)}',
+                                            maxLines: 1,
+                                            textAlign: TextAlign.end,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Colors.black54,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                       ),
                       const SizedBox(height: 24),
@@ -682,309 +678,10 @@ class HomeScreenContent extends StatelessWidget {
 
   // ==================== AIKU SMART INSIGHT CARD ====================
   Widget _buildAiInsightCard(BuildContext context, double spentPercentage) {
-    final now = DateTime.now();
-    final hasBudget = store.hasBudgetForMonth(now) && store.budget > 0;
-    final monthExpense = store
-        .expensesForMonth(now)
-        .fold<double>(0, (total, expense) => total + expense.amount);
-    final isOverBudget = hasBudget && monthExpense > store.budget;
-    final isNearBudget = hasBudget && spentPercentage >= 80 && !isOverBudget;
-    final statusColor = isOverBudget
-        ? const Color(0xFFD84315)
-        : isNearBudget
-            ? const Color(0xFFE06B00)
-            : const Color(0xFF2E7D32);
-    final headline = !hasBudget
-        ? 'Atur budget untuk memantau pengeluaranmu.'
-        : isOverBudget
-            ? 'Pengeluaranmu telah melewati batas!'
-            : isNearBudget
-                ? 'Pengeluaranmu hampir melewati batas!'
-                : 'Pengeluaranmu masih dalam batas aman.';
-    final analysis = !hasBudget
-        ? 'Total pengeluaranmu bulan ini ${rupiah(monthExpense)}. Atur budget bulanan agar AIKu dapat membantu memantau kondisi keuanganmu.'
-        : isOverBudget
-            ? 'Pengeluaranmu sudah melebihi budget sebesar ${rupiah((monthExpense - store.budget).toDouble())}. Tinjau kembali pengeluaran yang tidak mendesak agar kondisi keuangan tetap terkendali.'
-            : isNearBudget
-                ? 'Pengeluaranmu sudah mencapai ${spentPercentage.toStringAsFixed(1)}% dari budget bulanan. Dengan sisa budget ${rupiah(store.remainingBudget)}, sebaiknya kurangi pengeluaran yang tidak mendesak agar anggaranmu tetap terkendali.'
-                : 'Pengeluaranmu baru mencapai ${spentPercentage.toStringAsFixed(1)}% dari budget bulanan. Sisa budget ${rupiah(store.remainingBudget)}; pertahankan kebiasaan belanja sesuai prioritas.';
-    final suggestions = !hasBudget
-        ? const [
-            'Atur budget bulananmu.',
-            'Catat pengeluaran secara rutin.',
-            'Tinjau kembali pengeluaran tiap minggu.',
-          ]
-        : [
-            'Prioritaskan kebutuhan utama.',
-            isOverBudget || isNearBudget
-                ? 'Kurangi pembelian yang tidak direncanakan.'
-                : 'Sisihkan sisa budget untuk kebutuhan penting.',
-            'Pantau pengeluaran harianmu.',
-          ];
-    final analysisAction = onExpenseDetails ??
-        () => Navigator.push<void>(
-              context,
-              MaterialPageRoute(
-                builder: (_) => RecapScreen(store: store),
-              ),
-            );
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'AI Financial Assistant',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Icon(
-                hasBudget && !isOverBudget && !isNearBudget
-                    ? Icons.check_circle_outline_rounded
-                    : Icons.warning_amber_rounded,
-                size: 20,
-                color: statusColor,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  headline,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            rupiah(monthExpense),
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Total pengeluaran bulan ini',
-            style: TextStyle(color: Colors.black54, fontSize: 11),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 8,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Stack(
-                children: [
-                  const Positioned.fill(
-                    child: ColoredBox(color: Color(0xFFEEEEEE)),
-                  ),
-                  FractionallySizedBox(
-                    widthFactor:
-                        hasBudget ? (spentPercentage / 100).clamp(0, 1) : 0,
-                    child: ColoredBox(color: statusColor),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Budget: ${hasBudget ? rupiah(store.budget) : 'Belum diatur'}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.black54, fontSize: 10),
-                ),
-              ),
-              if (hasBudget) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${spentPercentage.toStringAsFixed(1)}% terpakai',
-                  style: TextStyle(
-                    color: statusColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(height: 1, color: Color(0xFFEEEEEE)),
-          ),
-          const Text(
-            'Analisis AI',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            analysis,
-            style: const TextStyle(fontSize: 12, height: 1.5),
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F3F3),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Row(
-                  children: [
-                    Icon(Icons.lightbulb_outline_rounded,
-                        size: 17, color: Color(0xFFFF8A00)),
-                    SizedBox(width: 7),
-                    Text(
-                      'Saran untukmu',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                for (final suggestion in suggestions)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 5, top: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('•  ', style: TextStyle(fontSize: 12)),
-                        Expanded(
-                          child: Text(
-                            suggestion,
-                            style: const TextStyle(fontSize: 12, height: 1.4),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: ElevatedButton(
-              onPressed: analysisAction,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFFAAE36),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-              ),
-              child: const Text(
-                'Lihat Analisis Keuangan',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _monthLabel(DateTime date) {
-    const months = [
-      'Januari',
-      'Februari',
-      'Maret',
-      'April',
-      'Mei',
-      'Juni',
-      'Juli',
-      'Agustus',
-      'September',
-      'Oktober',
-      'November',
-      'Desember',
-    ];
-    return '${months[date.month - 1]} ${date.year}';
-  }
-
-  Widget _buildFinancialChart(UkuStore store) {
-    final monthExpense = store
-        .expensesForMonth(DateTime.now())
-        .fold<double>(0, (total, expense) => total + expense.amount);
-    final remainingBudget =
-        store.remainingBudget > 0 ? store.remainingBudget : 0.0;
-    final maxValue =
-        monthExpense > remainingBudget ? monthExpense : remainingBudget;
-
-    return BarChart(
-      BarChartData(
-        maxY: maxValue > 0 ? maxValue * 1.2 : 1,
-        barGroups: [
-          BarChartGroupData(
-            x: 0,
-            barRods: [
-              BarChartRodData(
-                toY: monthExpense,
-                color: const Color(0xFFFAAE36),
-                width: 22,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ],
-          ),
-          BarChartGroupData(
-            x: 1,
-            barRods: [
-              BarChartRodData(
-                toY: remainingBudget,
-                color: const Color(0xFF2E7D32),
-                width: 22,
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ],
-          ),
-        ],
-        gridData: const FlGridData(show: false),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          rightTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          leftTitles: const AxisTitles(
-            sideTitles: SideTitles(showTitles: false),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              getTitlesWidget: (value, meta) => SideTitleWidget(
-                axisSide: meta.axisSide,
-                child: Text(
-                  value == 0 ? 'Pengeluaran' : 'Sisa budget',
-                  style: const TextStyle(fontSize: 9),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return AiInsightCard(
+      store: store,
+      spentPercentage: spentPercentage,
+      onShowAnalysis: onExpenseDetails,
     );
   }
 

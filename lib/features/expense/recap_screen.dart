@@ -152,6 +152,8 @@ class _RecapScreenState extends State<RecapScreen> {
     final filter = await showActivityFilterSheet(
       context,
       initialFilter: _activityFilter,
+      expenseCategories:
+          widget.store.expenseCategories.map((category) => category.name),
     );
     if (filter != null) {
       setState(() => _activityFilter = filter);
@@ -166,7 +168,12 @@ class _RecapScreenState extends State<RecapScreen> {
         final expenses = widget.store.expensesForMonth(_month)
           ..sort((a, b) => b.date.compareTo(a.date));
         final monthActivities = widget.store.activitiesForMonth(_month);
-        final activities = filterActivities(monthActivities, _activityFilter);
+        final activities = filterActivities(
+          monthActivities,
+          _activityFilter,
+          expenseCategories:
+              widget.store.expenseCategories.map((category) => category.name),
+        );
         final dailyTotals = <int, double>{};
         for (final expense in expenses) {
           dailyTotals.update(
@@ -422,6 +429,38 @@ class _RecapScreenState extends State<RecapScreen> {
                                     color: Colors.black54,
                                     fontSize: 10,
                                   ),
+                                ),
+                                Builder(
+                                  builder: (context) {
+                                    final details = <String>[];
+                                    for (final part in [
+                                      activity.location,
+                                      activity.description,
+                                    ]) {
+                                      final value = part.trim();
+                                      if (value.isEmpty ||
+                                          value == activity.title ||
+                                          details.contains(value)) {
+                                        continue;
+                                      }
+                                      details.add(value);
+                                    }
+                                    if (details.isEmpty) {
+                                      return const SizedBox.shrink();
+                                    }
+                                    return Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text(
+                                        details.join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.black45,
+                                          fontSize: 10,
+                                        ),
+                                      ),
+                                    );
+                                  },
                                 ),
                               ],
                             ),

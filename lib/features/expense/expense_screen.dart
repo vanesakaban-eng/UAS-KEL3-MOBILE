@@ -1,10 +1,12 @@
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:uku_app/data/category_icons.dart';
+import 'package:uku_app/data/category_lucide_icons.dart';
 import 'package:uku_app/data/uku_store.dart';
+import 'package:uku_app/data/notification_service.dart';
 import 'package:uku_app/features/expense/receipt_ocr.dart';
 import 'package:uku_app/features/expense/receipt_text_parser.dart';
 import 'package:uku_app/widgets/app_back_button.dart';
@@ -80,24 +82,25 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       category = widget.initialCategory;
       _step = 1;
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await widget.store.refreshExpenseCategories();
+      if (mounted) setState(() {});
+    });
   }
 
   static const inputModes = ['Manual', 'Foto Bill'];
 
-  static const categories = [
-    'Makanan & Minuman',
-    'Hiburan',
-    'Pendidikan',
-    'Donasi',
-    'Pakaian',
-    'Kebutuhan Rumah',
-    'Transportasi',
-    'Kecantikan',
-    'Liburan',
-    'Kesehatan',
-    'Belanja',
-    'Hewan Peliharaan',
-  ];
+  /// Kategori diambil dari web admin; daftar bawaan hanya cadangan.
+  List<CategoryOption> get _categories => widget.store.expenseCategories;
+
+  CategoryOption? _optionFor(String? name) {
+    if (name == null) return null;
+    for (final option in _categories) {
+      if (option.name == name) return option;
+    }
+    return null;
+  }
+
   final methods = const ['Tunai', 'Bank', 'Qris'];
 
   @override
@@ -148,6 +151,13 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     var saveMessage = 'Pengeluaran berhasil dicatat';
     try {
       await widget.store.recordExpense(expense);
+      NotificationService.instance.showExpenseNotification(
+        expense.purpose.isNotEmpty ? expense.purpose : expense.category,
+        expense.amount,
+      );
+      if (widget.store.budget > 0 && widget.store.remainingBudget < widget.store.budget * 0.2) {
+        NotificationService.instance.showBudgetWarningNotification(widget.store.remainingBudget);
+      }
     } on Exception {
       if (widget.store.isApiBacked) {
         if (!mounted) return;
@@ -196,6 +206,177 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     });
   }
 
+  Widget _buildAddCategoryTile() {
+    return Semantics(
+      button: true,
+      label: 'Tambah kategori',
+      child: InkWell(
+        onTap: _openAddCategoryDialog,
+        borderRadius: BorderRadius.circular(10),
+        child: Column(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFFD1D5DB),
+                  width: 1.5,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.add,
+                size: 26,
+                color: Color(0xFF9CA3AF),
+              ),
+            ),
+            const SizedBox(height: 3),
+            const Text(
+              'Tambah',
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, height: 1.1),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAddCategoryDialog() async {
+    final nameController = TextEditingController();
+    var selectedIcon = 'utensils';
+    String? errorText;
+
+    final added = await showDialog<CategoryOption>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          Future<void> submit() async {
+            final name = nameController.text.trim();
+            if (name.isEmpty) {
+              setDialogState(() => errorText = 'Nama kategori wajib diisi.');
+              return;
+            }
+            final duplicate = widget.store.expenseCategories.any(
+              (option) => option.name.toLowerCase() == name.toLowerCase(),
+            );
+            if (duplicate) {
+              setDialogState(() => errorText = 'Kategori "$name" sudah ada.');
+              return;
+            }
+            try {
+              final option = await widget.store.addExpenseCategory(
+                name: name,
+                iconKey: selectedIcon,
+              );
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop(option);
+              }
+            } on Exception catch (error) {
+              setDialogState(() => errorText = error.toString());
+            }
+          }
+
+          return AlertDialog(
+            title: const Text('Tambah kategori'),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    autofocus: true,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: InputDecoration(
+                      labelText: 'Nama kategori',
+                      hintText: 'Contoh: Gim',
+                      errorText: errorText,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Ikon',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 156,
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        mainAxisSpacing: 6,
+                        crossAxisSpacing: 6,
+                      ),
+                      itemCount: categoryIconKeys.length,
+                      itemBuilder: (context, index) {
+                        final key = categoryIconKeys[index];
+                        final selected = key == selectedIcon;
+                        return InkWell(
+                          onTap: () =>
+                              setDialogState(() => selectedIcon = key),
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: selected
+                                  ? const Color(0xFFF9C846)
+                                  : const Color(0xFFF3F4F6),
+                              borderRadius: BorderRadius.circular(8),
+                              border: selected
+                                  ? Border.all(
+                                      color: const Color(0xFFFAAE36),
+                                      width: 2,
+                                    )
+                                  : null,
+                            ),
+                            child: Icon(
+                              lucideIconForKey(key),
+                              size: 18,
+                              color: selected
+                                  ? const Color(0xFF1F2937)
+                                  : const Color(0xFF6B7280),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                onPressed: submit,
+                child: const Text('Simpan'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    nameController.dispose();
+    if (added == null || !mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Kategori "${added.name}" ditambahkan')),
+    );
+  }
+
   Future<void> _pickBillImage(ImageSource source) async {
     try {
       final image = await _imagePicker.pickImage(source: source);
@@ -232,19 +413,70 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     try {
       final recognizedText = await ReceiptOcr.recognize(imagePath);
       if (!mounted) return;
+      // Sengaja tidak dibungkus kDebugMode: log ini dibutuhkan saat
+      // mengkalibrasi pembaca struk pada build release di HP fisik.
+      final imageFile = File(imagePath);
+      final imageSize =
+          imageFile.existsSync() ? imageFile.lengthSync() : -1;
+      debugPrint(
+        '[ReceiptOCR] gambar=$imagePath ukuran=$imageSize '
+        'panjangTeks=${recognizedText.length}',
+      );
+      debugPrint('[ReceiptOCR] Teks terbaca: $recognizedText');
       final result = parseReceiptText(recognizedText);
+      await ReceiptOcr.dumpDebug(
+        'WAKTU: ${DateTime.now()}\n'
+        '--- TEKS OCR MENTAH ---\n'
+        '$recognizedText\n'
+        '--- HASIL PARSER ---\n'
+        'jumlah=${result.amount}\n'
+        'tanggal=${result.date}\n'
+        'lokasi=${result.merchant}\n'
+        'tujuan=${result.purpose}\n',
+        imageBytes: _billImage,
+      );
+      if (!mounted) return;
+      debugPrint(
+        '[ReceiptOCR] nominal=${result.amount}, tanggal=${result.date}, '
+        'lokasi=${result.merchant}, tujuan=${result.purpose}',
+      );
+
+      final detected = <String>[];
+      if (result.amount != null) {
+        detected.add('nominal Rp ${result.amount!.toStringAsFixed(0)}');
+      }
+      if (result.date != null) {
+        final day = result.date!.day.toString().padLeft(2, "0");
+        final month = result.date!.month.toString().padLeft(2, "0");
+        detected.add('tanggal $day/$month/${result.date!.year}');
+      }
+      if (result.merchant != null && result.merchant!.isNotEmpty) {
+        detected.add('lokasi ${result.merchant}');
+      }
+      if (result.purpose != null && result.purpose!.isNotEmpty) {
+        detected.add('tujuan ${result.purpose}');
+      }
+      if (detected.isEmpty) {
+        detected.add(
+          recognizedText.isEmpty
+              ? 'teks bill belum terbaca'
+              : 'field bill belum terbaca',
+        );
+      }
+      if (result.amount == null) detected.add('nominal isi manual');
+
       setState(() {
-        if (result.amount != null) {
-          _amount.text = result.amount!.toStringAsFixed(0);
-        }
+        // Selalu timpa dengan hasil bill terbaru supaya nilai bill
+        // sebelumnya tidak tertinggal di field.
+        _amount.text =
+            result.amount != null ? result.amount!.toStringAsFixed(0) : '';
         if (result.date != null) selectedDate = result.date!;
-        if (result.merchant != null) _location.text = result.merchant!;
+        _location.text = result.merchant ?? '';
+        _purpose.text = result.purpose ?? '';
         _isRecognizingBill = false;
-        _billScanMessage = result.amount != null
-            ? 'Nominal bill terdeteksi. Periksa kembali sebelum menyimpan.'
-            : recognizedText.isEmpty
-                ? 'Teks bill belum terbaca. Coba foto ulang dengan lebih jelas.'
-                : 'Bill terbaca, tetapi nominal tidak ditemukan. Isi manual.';
+        _billScanMessage = recognizedText.trim().isEmpty
+            ? 'Teks pada bill tidak terbaca. Coba foto lebih dekat, pastikan terang dan tidak blur, atau pilih dari galeri.'
+            : 'Terdeteksi: ${detected.join(" · ")}. Periksa kembali sebelum menyimpan.';
       });
       _continueFromBillCamera();
     } on Exception {
@@ -269,10 +501,18 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       }
       final controller = CameraController(
         cameras.first,
-        ResolutionPreset.medium,
+        // Resolusi medium terlalu rendah untuk teks struk kecil.
+        ResolutionPreset.veryHigh,
         enableAudio: false,
       );
       await controller.initialize();
+      // Pastikan kamera fokus dan eksposur otomatis supaya teks tajam.
+      try {
+        await controller.setFocusMode(FocusMode.auto);
+      } catch (_) {}
+      try {
+        await controller.setExposureMode(ExposureMode.auto);
+      } catch (_) {}
       if (!mounted || !_showBillCamera) {
         await controller.dispose();
         return;
@@ -300,6 +540,15 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
     try {
+      // Arahkan fokus & eksposur ke tengah (area bingkai struk) dan beri
+      // waktu kamera mengunci fokus sebelum gambar diambil.
+      try {
+        await controller.setFocusPoint(const Offset(0.5, 0.5));
+      } catch (_) {}
+      try {
+        await controller.setExposurePoint(const Offset(0.5, 0.5));
+      } catch (_) {}
+      await Future<void>.delayed(const Duration(milliseconds: 450));
       final image = await controller.takePicture();
       final bytes = await image.readAsBytes();
       if (!mounted) {
@@ -390,7 +639,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               const LinearProgressIndicator(color: Color(0xFFFF8800)),
               const SizedBox(height: 6),
               const Text(
-                'Membaca nominal dan tanggal bill...',
+                'Membaca nominal, tanggal, lokasi, dan tujuan bill...',
                 style: TextStyle(color: Colors.white70, fontSize: 12),
               ),
             ] else if (_billScanMessage != null) ...[
@@ -677,7 +926,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                itemCount: categories.length,
+                itemCount: _categories.length + 1,
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 4,
                   mainAxisExtent: 88,
@@ -685,14 +934,18 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                   crossAxisSpacing: 4,
                 ),
                 itemBuilder: (context, index) {
-                  final item = categories[index];
-                  final selected = category == item;
+                  if (index == _categories.length) {
+                    return _buildAddCategoryTile();
+                  }
+                  final item = _categories[index];
+                  final name = item.name;
+                  final selected = category == name;
                   return Semantics(
                     button: true,
                     selected: selected,
-                    label: item,
+                    label: name,
                     child: InkWell(
-                      onTap: () => _selectCategory(item),
+                      onTap: () => _selectCategory(name),
                       borderRadius: BorderRadius.circular(10),
                       child: Column(
                         children: [
@@ -712,16 +965,17 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                               ),
                             ),
                             alignment: Alignment.center,
-                            child: Image.asset(
-                              categoryIconPath(item),
-                              width: 42,
-                              height: 42,
-                              fit: BoxFit.contain,
+                            child: Icon(
+                              lucideIconForKey(item.iconKey),
+                              size: 26,
+                              color: selected
+                                  ? const Color(0xFF1F2937)
+                                  : const Color(0xFF6B7280),
                             ),
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            item,
+                            name,
                             textAlign: TextAlign.center,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
@@ -747,14 +1001,10 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                 child: Row(
                   children: [
                     if (category != null)
-                      Image.asset(
-                        categoryIconPath(category!),
-                        width: 32,
-                        height: 32,
-                        errorBuilder: (_, __, ___) => const Icon(
-                          Icons.category,
-                          color: Color(0xFFFAAE36),
-                        ),
+                      Icon(
+                        lucideIconForKey(_optionFor(category)?.iconKey),
+                        size: 20,
+                        color: const Color(0xFFB45309),
                       ),
                     const SizedBox(width: 10),
                     Expanded(

@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:uku_app/data/mobile_api.dart';
 
+/// Hasil layar registrasi: email akun yang baru dibuat.
+class RegisterOutcome {
+  const RegisterOutcome({required this.email});
+
+  final String email;
+}
+
 class Register extends StatefulWidget {
   const Register({super.key});
 
@@ -38,13 +45,14 @@ class _RegisterState extends State<Register> {
 
     setState(() => _isLoading = true);
     try {
+      final email = _emailController.text.trim();
       await MobileApi.shared.register(
         name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
+        email: email,
         password: _passwordController.text,
       );
       if (!mounted) return;
-      Navigator.pop(context, _emailController.text.trim());
+      Navigator.pop(context, RegisterOutcome(email: email));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -103,10 +111,14 @@ class _RegisterState extends State<Register> {
               TextFormField(
                 controller: _emailController,
                 keyboardType: TextInputType.emailAddress,
-                decoration: _decoration('Email'),
-                validator: (value) => value == null || !value.contains('@')
-                    ? 'Masukkan email yang valid.'
-                    : null,
+                decoration: _decoration('Email (@gmail.com)'),
+                validator: (value) {
+                  final email = value?.trim().toLowerCase() ?? '';
+                  if (!RegExp(r'^[^\s@]+@gmail\.com$').hasMatch(email)) {
+                    return 'Gunakan email @gmail.com.';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 14),
               TextFormField(
